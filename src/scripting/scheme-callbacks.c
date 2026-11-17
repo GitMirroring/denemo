@@ -1162,6 +1162,14 @@ scheme_append_scheme_text (SCM script)
   return SCM_BOOL_F;
   }
 SCM
+scheme_delete_scheme_text ()
+  {
+      deleteSchemeText ();
+      return SCM_BOOL_T;
+  }
+   
+  
+SCM
 scheme_get_scheme_text (void)
   {
   gchar *text = get_script_view_text ();
