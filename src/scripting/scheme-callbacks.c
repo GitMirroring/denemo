@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "scripting/scheme-callbacks.h"
 #include "command/commandfuncs.h"
+#include "command/changenotehead.h"
 #include "command/grace.h"
 #include "command/lilydirectives.h"
 #include "command/lyric.h"
@@ -7088,6 +7089,42 @@ scheme_set_accidental (SCM optional)
 
 
 //Puts a note into the chord at the cursor PARAM lily is a string representation of the note
+/* d-SetNoteheadOfNote lily head: set the notehead of the note called LILY (a LilyPond note name such as "a,")
+ * in the chord at the cursor. HEAD is a name as used by d-ChangeNotehead, e.g. "Cross" or "XCircle".
+ * Unlike d-ChangeNotehead, which always acts on the first note of the chord, this can address any note,
+ * which is needed when several drums are struck together. Returns #f if there is no such note. */
+SCM
+scheme_set_notehead_of_note (SCM lily, SCM head)
+{
+  DenemoObject *curObj;
+  SCM ret = SCM_BOOL_F;
+  if (!Denemo.project || !Denemo.project->movement || !Denemo.project->movement->currentobject || !(curObj = Denemo.project->movement->currentobject->data) || curObj->type != CHORD)
+    return SCM_BOOL_F;
+  if (!scm_is_string (lily) || !scm_is_string (head))
+    return SCM_BOOL_F;
+  {
+    gchar *name = scm_to_locale_string (lily);
+    gchar *headname = scm_to_locale_string (head);
+    gint mid_c_offset, enshift;
+    GList *g;
+    interpret_lilypond_notename (name, &mid_c_offset, &enshift);
+    for (g = ((chord *) curObj->object)->notes; g; g = g->next)
+      {
+        note *n = (note *) g->data;
+        if (n->mid_c_offset == mid_c_offset && n->enshift == enshift)
+          {
+            n->noteheadtype = texttohead (headname);
+            score_status (Denemo.project, TRUE);
+            ret = SCM_BOOL_T;
+            break;
+          }
+      }
+    free (name);
+    free (headname);
+  }
+  return ret;
+}
+
 SCM
 scheme_insert_note_in_chord (SCM lily)
 {

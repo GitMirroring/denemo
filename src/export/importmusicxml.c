@@ -16,6 +16,7 @@
 #include "core/view.h"
 #include "command/lilydirectives.h"
 #include "core/mxl.h"             //for reading compressed .mxl files
+#include "audio/drummap.h"
 
 /* libxml includes: for libxml2 this should be <libxml.h> */
 #include <libxml/parser.h>
@@ -187,6 +188,149 @@ parse_key (GString ** scripts, gint numvoices, gint measurenum, xmlNodePtr rootE
  //g_free (mode);
 }
 
+/* ---------------------------------------------------------------- percussion import
+ * An <unpitched> note has no pitch. Which drum it is comes from its <instrument id>, looked up in the
+ * <part-list> where <midi-unpitched> gives the General MIDI drum key. The note is then placed at the
+ * standard drum position (see audio/drummap.h) with the matching notehead, so it displays, sounds and
+ * typesets as that drum. */
+static GHashTable *perc_instrument_key = NULL;  /* <instrument id> -> <midi-unpitched> value (1..128) */
+static GHashTable *perc_warned = NULL;          /* instrument ids already warned about, so each is reported once */
+
+static void
+perc_warn_once (const gchar * instrument_id, const gchar * message)
+{
+  const gchar *id = instrument_id ? instrument_id : "(no instrument)";
+  if (!perc_warned)
+    perc_warned = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  if (g_hash_table_lookup_extended (perc_warned, id, NULL, NULL))
+    return;
+  g_hash_table_insert (perc_warned, g_strdup (id), NULL);
+  g_warning ("Percussion instrument %s: %s", id, message);
+}
+
+/* <midi-unpitched> is one-based (1..128), so the General MIDI key is the value minus one */
+static void
+read_percussion_instruments (xmlNodePtr rootElem)
+{
+  xmlNodePtr partList, scorePart, e, f;
+  if (perc_warned)
+    {
+      g_hash_table_destroy (perc_warned);
+      perc_warned = NULL;
+    }
+  if (perc_instrument_key)
+    g_hash_table_destroy (perc_instrument_key);
+  perc_instrument_key = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  FOREACH_CHILD_ELEM (partList, rootElem)
+  {
+    if (!ELEM_NAME_EQ (partList, "part-list"))
+      continue;
+    FOREACH_CHILD_ELEM (scorePart, partList)
+    {
+      if (!ELEM_NAME_EQ (scorePart, "score-part"))
+        continue;
+      FOREACH_CHILD_ELEM (e, scorePart)
+      {
+        if (!ELEM_NAME_EQ (e, "midi-instrument"))
+          continue;
+        xmlChar *id = xmlGetProp (e, (xmlChar *) "id");
+        FOREACH_CHILD_ELEM (f, e)
+        {
+          if (id && ELEM_NAME_EQ (f, "midi-unpitched"))
+            {
+              gint value = getXMLIntChild (f);
+              if (value >= 1 && value <= 128)
+                g_hash_table_insert (perc_instrument_key, g_strdup ((gchar *) id), GINT_TO_POINTER (value));
+            }
+        }
+        if (id)
+          xmlFree (id);
+      }
+    }
+  }
+}
+
+/* the Denemo notehead name (as for d-ChangeNotehead) for a head enum value, NULL for the normal head */
+static const gchar *
+perc_head_name (gint head)
+{
+  switch (head)
+    {
+    case DENEMO_CROSS_NOTEHEAD:
+      return "Cross";
+    case DENEMO_XCIRCLE_NOTEHEAD:
+      return "XCircle";
+    case DENEMO_TRIANGLE_NOTEHEAD:
+      return "Triangle";
+    case DENEMO_DIAMOND_NOTEHEAD:
+      return "Diamond";
+    default:
+      return NULL;
+    }
+}
+
+/* head from a MusicXML <notehead> value */
+static gint
+perc_head_from_xml (const gchar * name)
+{
+  if (!name)
+    return DENEMO_NORMAL_NOTEHEAD;
+  if (!strcmp (name, "x"))
+    return DENEMO_CROSS_NOTEHEAD;
+  if (!strcmp (name, "circle-x"))
+    return DENEMO_XCIRCLE_NOTEHEAD;
+  if (!strcmp (name, "triangle"))
+    return DENEMO_TRIANGLE_NOTEHEAD;
+  if (!strcmp (name, "diamond"))
+    return DENEMO_DIAMOND_NOTEHEAD;
+  return DENEMO_NORMAL_NOTEHEAD;
+}
+
+/* diatonic offset from middle C (C4 = 0) -> MusicXML step letter and octave, rounding down for negatives */
+static void
+perc_offset_to_step_octave (gint offset, gchar ** step, gint * octave)
+{
+  gint k = offset >= 0 ? offset / 7 : -((-offset + 6) / 7);
+  *step = g_strndup ("CDEFGAB" + (offset - 7 * k), 1);
+  *octave = 4 + k;
+}
+
+/* TRUE if any note in this <part> is unpitched, i.e. it is a percussion part */
+static gboolean
+part_has_unpitched_notes (xmlNodePtr partElem)
+{
+  xmlNodePtr measure, note, e;
+  FOREACH_CHILD_ELEM (measure, partElem)
+  {
+    if (!ELEM_NAME_EQ (measure, "measure"))
+      continue;
+    FOREACH_CHILD_ELEM (note, measure)
+    {
+      if (!ELEM_NAME_EQ (note, "note"))
+        continue;
+      FOREACH_CHILD_ELEM (e, note)
+      {
+        if (ELEM_NAME_EQ (e, "unpitched"))
+          return TRUE;
+      }
+    }
+  }
+  return FALSE;
+}
+
+/* script run on each staff of a percussion part: the drum clef exactly as the Clef chooser makes it
+ * (bass clef display, printed with \clef percussion), and MIDI channel 10 */
+#define PERC_STAFF_SETUP \
+  "(d-InitialClef \"Bass\")" \
+  "(d-DirectivePut-clef-override \"DrumClef\" (logior DENEMO_OVERRIDE_GRAPHIC DENEMO_OVERRIDE_LILYPOND))" \
+  "(d-DirectivePut-clef-postfix \"DrumClef\" \"\\\\clef percussion\\n \")" \
+  "(d-DirectivePut-clef-graphic \"DrumClef\" \"DrumClef\")" \
+  "(d-DirectivePut-clef-gy \"DrumClef\" -5)" \
+  "(d-StaffProperties \"midi_channel=9\")" \
+  "(d-DirectivePut-voice-display \"DrumClef\" \"Drum Clef\")" \
+  "(d-DirectivePut-voice-override \"DrumClef\" DENEMO_OVERRIDE_GRAPHIC)" \
+  "(d-DirectivePut-voice-prefix \"DrumClef\" \"\\\\new Voice \\\\with { middleCPosition = #6 }\")"
+
 static void
 parse_clef (GString ** scripts, gint division, gint * voice_timings, gint voicenum, gint numvoices, gint * staff_for_voice, gint divisions, gint measurenum, xmlNodePtr rootElem)
 {
@@ -209,6 +353,8 @@ parse_clef (GString ** scripts, gint division, gint * voice_timings, gint voicen
     if (ELEM_NAME_EQ (childElem, "clef-octave-change"))
       octave = getXMLIntChild (childElem);      
   }                            
+  if (sign && !strcmp ((gchar *) sign, "percussion"))
+    return;                     /* the staff already has the drum clef set up for it (PERC_STAFF_SETUP) */
   if (division > voice_timings[voicenum - 1])
     {
 		g_print ("Clef called for invisible rests - ignored");
@@ -644,6 +790,13 @@ parse_note (xmlNodePtr rootElem, GString ** scripts, gint * staff_for_voice, gin
   gint initial_normal_notes = *normal_notes;
   gboolean timing_set = FALSE;  //for case where one voice ends during a tuplet and the next one starts during a tuplet
   GString *text = g_string_new ("");
+  /* percussion: an <unpitched> note is mapped to a drum position and notehead after the loop below */
+  gboolean is_unpitched = FALSE;
+  gchar *display_step = NULL;
+  gint display_octave = 4;
+  gchar *instrument_id = NULL;
+  gchar *notehead_name = NULL;
+  const gchar *drum_head = NULL;        /* Denemo notehead name for a drum note, NULL = normal head */
   
   //if (pending_tuplet_end)
 		//{
@@ -665,6 +818,22 @@ parse_note (xmlNodePtr rootElem, GString ** scripts, gint * staff_for_voice, gin
             alter = getXMLIntChild (grandchildElem);
         }
       }
+    if (ELEM_NAME_EQ (childElem, "unpitched"))
+      {
+        xmlNodePtr grandchildElem;
+        is_unpitched = TRUE;
+        FOREACH_CHILD_ELEM (grandchildElem, childElem)
+        {
+          if (ELEM_NAME_EQ (grandchildElem, "display-step"))
+            display_step = xmlNodeListGetString (grandchildElem->doc, grandchildElem->children, 1);
+          if (ELEM_NAME_EQ (grandchildElem, "display-octave"))
+            display_octave = getXMLIntChild (grandchildElem);
+        }
+      }
+    if (ELEM_NAME_EQ (childElem, "instrument"))
+      instrument_id = (gchar *) xmlGetProp (childElem, (xmlChar *) "id");
+    if (ELEM_NAME_EQ (childElem, "notehead"))
+      notehead_name = (gchar *) xmlNodeListGetString (childElem->doc, childElem->children, 1);
     if (ELEM_NAME_EQ (childElem, "chord"))
       {
         in_chord = TRUE;
@@ -750,6 +919,35 @@ parse_note (xmlNodePtr rootElem, GString ** scripts, gint * staff_for_voice, gin
       g_string_append (ret, "Change Staff Omitted ");
     }
 #endif
+  if (is_unpitched && !is_rest)
+    {
+      gint offset = 0, head = DENEMO_NORMAL_NOTEHEAD;
+      gboolean mapped = FALSE;
+      gint midi_unpitched = (instrument_id && perc_instrument_key) ? GPOINTER_TO_INT (g_hash_table_lookup (perc_instrument_key, instrument_id)) : 0;
+      if (midi_unpitched > 0)
+        mapped = drum_map_position_for_key (midi_unpitched - 1, &offset, &head);
+      if (!mapped && display_step && strchr ("CDEFGAB", display_step[0]))
+        {
+          /* No usable drum key: use the displayed position, read as on a treble-based percussion staff
+           * (bass drum F4, snare C5, hi-hat G5), which is 12 steps above Denemo's bass-clef drum staff. */
+          offset = (gint) (strchr ("CDEFGAB", display_step[0]) - "CDEFGAB") + 7 * (display_octave - 4) - 12;
+          head = perc_head_from_xml (notehead_name);
+          mapped = TRUE;
+          perc_warn_once (instrument_id, "no known drum key, notes placed by their displayed position");
+        }
+      if (mapped)
+        {
+          perc_offset_to_step_octave (offset, &step, &octave);
+          alter = 0;
+          drum_head = perc_head_name (head);
+        }
+      else
+        {
+          perc_warn_once (instrument_id, "not a drum on the standard layout, its notes are imported as rests");
+          is_rest = TRUE;
+        }
+    }
+
 
 
   if (*division > voice_timings[voicenum - 1])
@@ -762,7 +960,7 @@ parse_note (xmlNodePtr rootElem, GString ** scripts, gint * staff_for_voice, gin
   if (type)
     {
 
-      g_string_append (text, in_chord ? (step ? add_note (octave, step, alter) : add_unpitched_note (rootElem)) : ((is_rest ||!step)? add_rest (type, duration, divisions) : insert_note (type, octave, step, alter)));
+      g_string_append (text, in_chord ? (step ? add_note (octave, step, alter) : g_strdup ("")) : ((is_rest ||!step)? add_rest (type, duration, divisions) : insert_note (type, octave, step, alter)));
 //TODO add more percussion support later
 
       if (is_nonprinting)
@@ -777,6 +975,8 @@ parse_note (xmlNodePtr rootElem, GString ** scripts, gint * staff_for_voice, gin
         g_string_append (text, "(d-AddDot)");
       if (is_double_dotted)
         g_string_append (text, "(d-AddDot)");
+      if (drum_head && step)
+        g_string_append_printf (text, "(SetNoteheadOfNote \"%c%s%s\" \"%s\")", g_ascii_tolower (*step), alteration (alter), octave_string (octave), drum_head);
 
 
     }
@@ -1293,16 +1493,25 @@ parse_part (xmlNodePtr rootElem, const gchar * part_id)
     }
 
 /* create script to make enough staffs and voices, we are already in staff 1 voice 1 */
+  gboolean percussion_part = part_has_unpitched_notes (rootElem);
   g_string_append (scripts[0], "(d-PushPosition)");
+  if (percussion_part)
+    g_string_append (scripts[0], PERC_STAFF_SETUP);
   for (i = 0; i < numstaffs; i++)
     {
       //g_debug("Staff %d with %d voices\n", i, numvoices_for_staff[i]);
       if (i > 0)                /*already have first staff */
-        g_string_append (scripts[0], "(d-AddAfter)");
+        {
+          g_string_append (scripts[0], "(d-AddAfter)");
+          if (percussion_part)
+            g_string_append (scripts[0], PERC_STAFF_SETUP);
+        }
       for (j = 1 /*already have first voice */ ; j < numvoices_for_staff[i]; j++)
         {
           //g_debug("Voice %d on Staff %d\n", j, i);
           g_string_append (scripts[0], "(d-AddAfter)(d-SetCurrentStaffAsVoice)");
+          if (percussion_part)
+            g_string_append (scripts[0], "(d-StaffProperties \"midi_channel=9\")");   /* voices must play on the drum channel too */
         }
     }
   g_string_append (scripts[0], "(d-PopPosition)");
@@ -1477,6 +1686,11 @@ mxmlinput (gchar * filename)
 	(d-MoveCursorLeft)(if (not (Note?))\
 		(d-PrevNote))\
 	(d-InsertNoteInChord n)\
+	(GoToMeasureEnd))\
+  (define (SetNoteheadOfNote n head)\
+	(d-MoveCursorLeft)(if (not (Note?))\
+		(d-PrevNote))\
+	(d-SetNoteheadOfNote n head)\
 	(GoToMeasureEnd))\
   (define (ToggleBeginSlur)\
 	(d-MoveCursorLeft)(if (not (Note?))\
@@ -1664,6 +1878,7 @@ mxmlinput (gchar * filename)
 (d-MasterVolume 0) (d-IncreaseGuard) (d-StaffProperties \"denemo_name=voice 1\")\n");
 
   gint part_count = 1;
+  read_percussion_instruments (rootElem);
   InitialVoiceNum = 0;
   if (Warnings == NULL)
     Warnings = g_string_new ("");

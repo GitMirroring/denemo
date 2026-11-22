@@ -248,6 +248,7 @@ create_scheme_identfiers (void)
 
 
   install_scm_function (0, "Takes a LilyPond note name, and adds that note to the chord", DENEMO_SCHEME_PREFIX "InsertNoteInChord", scheme_insert_note_in_chord);
+  install_scm_function (2, "Takes a LilyPond note name and a notehead name (as for ChangeNotehead) and sets the notehead of that note in the chord at the cursor", DENEMO_SCHEME_PREFIX "SetNoteheadOfNote", scheme_set_notehead_of_note);
 
   install_scm_function (0, "Moves the note at the cursor by the number of diatonic steps passed in", DENEMO_SCHEME_PREFIX "DiatonicShift", scheme_diatonic_shift);
   install_scm_function (0, "Moves the cursor to the object to the right returning #t if this was possible", DENEMO_SCHEME_PREFIX "NextObject", scheme_next_object);

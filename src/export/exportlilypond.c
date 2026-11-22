@@ -1375,6 +1375,10 @@ generate_lily_for_obj (DenemoProject * gui, GtkTextIter * iter, DenemoObject * c
 
                     if (!get_lily_override (curnote->directives))
                       {         //not skip all LilyPond output for this note
+                        {
+                        /* inside <...> a \once \override is not valid LilyPond (and cannot style one note),
+                         * so for notes of a chord the head is set with \tweak, which applies to just that note */
+                        const gchar *head_style = NULL;
                         switch (noteheadtype)
                           {
                           case DENEMO_NORMAL_NOTEHEAD:
@@ -1385,29 +1389,36 @@ generate_lily_for_obj (DenemoProject * gui, GtkTextIter * iter, DenemoObject * c
                               }
                             break;
                           case DENEMO_CROSS_NOTEHEAD:
-			    g_string_append_printf (ret, "\n" TAB "\\once \\override NoteHead.style = #'cross ");
-                            is_normalnotehead = FALSE;
+                            head_style = "cross";
                             break;
                           case DENEMO_HARMONIC_NOTEHEAD:
-			    g_string_append_printf (ret, "\n" TAB "\\once \\override NoteHead.style = #'harmonic ");
-                            is_normalnotehead = FALSE;
+                            head_style = "harmonic";
                             break;
                           case DENEMO_XCIRCLE_NOTEHEAD:
-			    g_string_append_printf (ret, "\n" TAB "\\once \\override NoteHead.style = #'xcircle ");
-                            is_normalnotehead = FALSE;
+                            head_style = "xcircle";
                             break;
                           case DENEMO_TRIANGLE_NOTEHEAD:
-			    g_string_append_printf (ret, "\n" TAB "\\once \\override NoteHead.style = #'triangle ");
-                            is_normalnotehead = FALSE;
+                            head_style = "triangle";
                             break;
                           case DENEMO_DIAMOND_NOTEHEAD:
-			    g_string_append_printf (ret, "\n" TAB "\\once \\override Voice.NoteHead.style = #'diamond ");
-                            is_normalnotehead = FALSE;
+                            head_style = "diamond";
                             break;
                           default:
-			    g_string_append_printf (ret, "\n" TAB "\\revert Voice.NoteHead.style ");
+                            g_string_append_printf (ret, "\n" TAB "\\revert Voice.NoteHead.style ");
                             break;
                           }
+                        if (head_style)
+                          {
+                            if (is_chordmode)
+                              g_string_append_printf (ret, "\n" TAB "\\tweak style #'%s ", head_style);
+                            else if (noteheadtype == DENEMO_DIAMOND_NOTEHEAD)
+                              g_string_append_printf (ret, "\n" TAB "\\once \\override Voice.NoteHead.style = #'%s ", head_style);
+                            else
+                              g_string_append_printf (ret, "\n" TAB "\\once \\override NoteHead.style = #'%s ", head_style);
+                            is_normalnotehead = FALSE;
+                          }
+                      }
+
                         mid_c_offset = curnote->mid_c_offset;
                         g_string_append_printf (ret, "%c", mid_c_offsettoname (mid_c_offset));
                         enshift = curnote->enshift;

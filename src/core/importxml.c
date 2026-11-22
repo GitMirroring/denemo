@@ -968,10 +968,11 @@ parseNote (xmlNodePtr noteElem, DenemoObject * chordObj, clef *currentClef)
   note *newnote = addtone (chordObj, middleCOffset, accidental);
   newnote->directives = directives;
 
-  if (noteHeadType != DENEMO_NORMAL_NOTEHEAD)
+  if (newnote && noteHeadType != DENEMO_NORMAL_NOTEHEAD)
     {
-      /* FIXME: Is this the right note in the chord? */
-      ((note *) ((chord *) chordObj->object)->notes->data)->noteheadtype = (enum headtype) noteHeadType;
+      /* the head belongs to the note just added - not to the first note of the chord, which
+       * is what this used to set, so a chord's heads came back swapped after saving and loading */
+      newnote->noteheadtype = (enum headtype) noteHeadType;
     }
 }
 

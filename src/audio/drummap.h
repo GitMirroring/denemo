@@ -56,6 +56,35 @@ drum_map_applies (gint midi_channel, const gchar *midi_instrument)
   return midi_channel == 9 || (midi_instrument && !strcmp (midi_instrument, "drums"));
 }
 
+/* General MIDI keys that are not on the layout but are the same instrument as one that is */
+static const gint drum_map_alias[][2] = {
+  { 40, 38 },
+  { 57, 49 },
+  { 59, 51 },
+};
+
+/* Where a General MIDI drum key is shown on the layout: its staff position and notehead.
+ * Returns FALSE if the key is not a drum on the layout (used by the MusicXML import). */
+static inline gboolean
+drum_map_position_for_key (gint key, gint *mid_c_offset, gint *head)
+{
+  guint i;
+  for (i = 0; i < G_N_ELEMENTS (drum_map_alias); i++)
+    if (drum_map_alias[i][0] == key)
+      {
+        key = drum_map_alias[i][1];
+        break;
+      }
+  for (i = 0; i < G_N_ELEMENTS (drum_map); i++)
+    if (drum_map[i].midi_key == key)
+      {
+        *mid_c_offset = drum_map[i].mid_c_offset;
+        *head = drum_map[i].head;
+        return TRUE;
+      }
+  return FALSE;
+}
+
 static inline gint
 drum_map_key (gint mid_c_offset, gint head, gint fallback_key)
 {

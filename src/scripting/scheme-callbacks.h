@@ -186,6 +186,7 @@ SCM scheme_set_accidental (SCM);
 SCM scheme_put_rest (SCM);
 SCM scheme_put_note (SCM);
 SCM scheme_insert_note_in_chord (SCM);
+SCM scheme_set_notehead_of_note (SCM, SCM);
 SCM scheme_diatonic_shift (SCM);
 SCM scheme_next_object (void);
 SCM scheme_prev_object (void);
