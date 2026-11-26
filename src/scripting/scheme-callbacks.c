@@ -2297,7 +2297,27 @@ scheme_get_last_change (SCM optional)
   return ret;
 }
 
-
+SCM
+scheme_show_last_edit (SCM optional)
+{
+  SCM ret = SCM_BOOL_F;
+  if (Denemo.LastEditId == -1)
+    warningdialog ( "No edits since last save");
+  else
+  {
+	  if (Denemo.project->movement->LastEditId == -1)
+		warningdialog ("No edits in this movement since the last save\nRun the command in other movements to find the last edit in them.");
+	  else
+		{   gchar *message = g_strdup_printf ("The last edit command in this movement was\n\"%s\",\nthe cursor has moved to the location where it was executed\nand the Command Center is now open on that command",
+			                                   lookup_label_from_idx (Denemo.map, Denemo.project->movement->LastEditId));
+			command_center_select_idx (NULL, Denemo.project->movement->LastEditId);				
+			g_free(get_last_change (Denemo.project->movement));
+			infodialog (message);
+			g_free (message);
+		}
+  }
+  return ret;
+}
 
 
 SCM

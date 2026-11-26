@@ -8,7 +8,7 @@
         <after>Undo</after>
         <action>ShowLastChange</action>
         <_label>Show Last Change</_label>
-        <_tooltip>Shows the last change recorded on the Undo stack.</_tooltip>
+        <_tooltip>Shows the last change recorded on the Undo stack for the current movement. Moves the cursor to that position.</_tooltip>
       </row>
     </map>
   </merge>

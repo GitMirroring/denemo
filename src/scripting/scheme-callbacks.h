@@ -414,6 +414,7 @@ SCM scheme_undo (SCM);
 SCM scheme_new_window (SCM);
 SCM scheme_stage_for_undo (SCM);
 SCM scheme_get_last_change (SCM);
+SCM scheme_show_last_edit (SCM);
 SCM scheme_get_menu_path (SCM);
 SCM scheme_get_checksum (SCM);
 SCM scheme_set_newbie (SCM);

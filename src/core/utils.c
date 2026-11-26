@@ -2063,11 +2063,16 @@ score_status (DenemoProject * gui, gboolean change)
       if (just_changed)
         if (!Denemo.non_interactive)
           start_editing_timer ();
-
+	  Denemo.LastEditId = Denemo.LastCommandId;
+	  gui->movement->LastEditId = Denemo.LastEditId;
     }
   else
     {
+	  GList *g;
       gui->notsaved = FALSE;
+      Denemo.LastEditId = -1;
+      for (g=Denemo.project->movements;g;g=g->next)
+		((DenemoMovement*) g->data)->LastEditId = -1;
       if (!Denemo.non_interactive)
         stop_editing_timer ();
     }

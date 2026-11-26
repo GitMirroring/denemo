@@ -1036,6 +1036,7 @@ typedef struct DenemoMovement
 
 
   guint changecount;
+  gint LastEditId; /**< id of last command used to alter this movement*/
   /* Fields used for MIDI playback */
   gpointer smf;/*< an smf_t structure for libsmf to work with */
   gint tempo;
@@ -1276,6 +1277,7 @@ struct DenemoRoot
   struct RhythmPattern *singleton_rhythms[NB_SINGLETON_RHYTHMS]; /**< rhythm patterns for the EntryToolbar */
   gboolean ScriptRecording;/**< TRUE when menuitems presses are being recorded as scheme script*/
   gint LastCommandId; /**< id of last command used */
+  gint LastEditId; /**< id of last command used to alter the score*/
   gint keyboard_state;/**< state of last keypress/release controlling MIDI in*/
   gboolean keyboard_state_locked;/**< lock against changes by shift and control keypresses */
 

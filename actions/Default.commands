@@ -9120,6 +9120,13 @@ Marks can be deleted just like any other object or the Clear All Marks option ca
         <_label>Insert Key Change</_label>
         <_tooltip>Inserts a key change object. If you need to change key mid bar split the bar at that point and then join again aftewards.</_tooltip>
       </row>
+      <row type="scheme">
+        <action>ShowMostRecentEdit</action>
+        <after>CheckForIncompleteMeasures</after>
+        <menupath>/ObjectMenu/MovementMenu</menupath>
+        <_label>Show Last Edit</_label>
+        <_tooltip>Shows the last editing command executed in the current movment. The Command Center is opened on the command and the cursor is moved to the location where the command was executed.</_tooltip>
+      </row>
     </map>
   </merge>
 </Denemo>

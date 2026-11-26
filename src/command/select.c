@@ -1086,8 +1086,9 @@ get_last_change (DenemoMovement * si)
     last = g_queue_peek_nth (si->undodata, ++n);
   if (last == NULL)
     return NULL;
-  if (last->object == NULL)
-	return NULL;
+    
+  goto_movement_staff_obj (NULL, -1, last->position.staff, last->position.measure, last->position.object, 0);
+
   switch (last->action)
     {
     case ACTION_SNAPSHOT:
@@ -1096,16 +1097,16 @@ get_last_change (DenemoMovement * si)
     case ACTION_INSERT:
       return g_strdup_printf ("Insert the object at staff %d measure %d position %d; ", last->position.staff, last->position.measure, last->position.object + 1);
     case ACTION_DELETE:
-      return g_strdup_printf ("Deleted a %s at staff %d measure %d position %d; ", DenemoObjTypeNames[((DenemoObject *) last->object)->type], last->position.staff, last->position.measure, last->position.object);
+      return g_strdup_printf ("Deleted a %s at staff %d measure %d position %d; ", last->object?DenemoObjTypeNames[((DenemoObject *) last->object)->type]:_( "Unknown Object Type"), last->position.staff, last->position.measure, last->position.object);
       break;
     case ACTION_CHANGE:
-      return g_strdup_printf ("Change %s at staff %d measure %d position %d; ", DenemoObjTypeNames[((DenemoObject *) last->object)->type], last->position.staff, last->position.measure, last->position.object);
+      return g_strdup_printf ("Change %s at staff %d measure %d position %d; ", last->object?DenemoObjTypeNames[((DenemoObject *) last->object)->type]:_( "Unknown Object Type"), last->position.staff, last->position.measure, last->position.object);
       break;
     case ACTION_MEASURE_CREATE:
-	  return g_strdup_printf ("Create %s; at staff %d measure %d position %d; ", DenemoObjTypeNames[((DenemoObject *) last->object)->type], last->position.staff, last->position.measure, last->position.object);
+	  return g_strdup_printf ("Create %s; at staff %d measure %d position %d; ", _( "Measure"), last->position.staff, last->position.measure, last->position.object);
       break;
     case ACTION_MEASURE_REMOVE:
-      return g_strdup_printf ("Remove %s; at staff %d measure %d position %d; ", DenemoObjTypeNames[((DenemoObject *) last->object)->type], last->position.staff, last->position.measure, last->position.object);
+      return g_strdup_printf ("Remove %s; at staff %d measure %d position %d; ",_( "Measure"), last->position.staff, last->position.measure, last->position.object);
     case ACTION_MEASURE_DELETE:
       return g_strdup_printf ("Delete Measure at staff %d measure %d position %d; ", last->position.staff, last->position.measure, last->position.object);
     case ACTION_NOOP:
