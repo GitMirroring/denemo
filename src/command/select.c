@@ -1659,7 +1659,7 @@ redo (DenemoProject * gui)
 void
 update_undo_info (DenemoMovement * si, DenemoUndoData * undo)
 {
-  //g_print ("Adding: Action %d at pos %d appending %d\n",  undo->action, undo->position.object, undo->position.appending);
+  //g_print ("Adding: Action %d at pos %d appending %d lasted %d\n",  undo->action, undo->position.object, undo->position.appending, si->LastEditId);
 
   //  if (g_queue_get_length (si->undodata) == MAX_UNDOS)
   //    {
@@ -1669,6 +1669,12 @@ update_undo_info (DenemoMovement * si, DenemoUndoData * undo)
 
   g_queue_push_head (si->undodata, undo);
   si->redo_invalid = TRUE;
+  if (si->LastEditId == -1) 
+	{
+		si->LastEditId = 1;
+		set_movement_selector (Denemo.project);
+		si->LastEditId = -1;
+	}
   // print_queue("\nUpdate Undo, queue:", si->undodata);
 }
 

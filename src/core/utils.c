@@ -2072,7 +2072,8 @@ score_status (DenemoProject * gui, gboolean change)
       gui->notsaved = FALSE;
       Denemo.LastEditId = -1;
       for (g=Denemo.project->movements;g;g=g->next)
-		((DenemoMovement*) g->data)->LastEditId = -1;
+			((DenemoMovement*) g->data)->LastEditId = -1;
+	  set_movement_selector (gui);
       if (!Denemo.non_interactive)
         stop_editing_timer ();
     }
