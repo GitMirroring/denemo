@@ -16,6 +16,8 @@
 #include "command/staff.h"
 #include "core/utils.h"
 #include "command/commandfuncs.h"
+#include "audio/audiointerface.h"
+#include "audio/drummap.h"
 /**
  * Array of different Notehead types
  */
@@ -63,7 +65,23 @@ insertnotehead (DenemoMovement * si, gchar * notehead_string)
       /* Lilypond's behavior is a bit anomalous here. It doesn't seem
        * to like giving chords non-standard noteheads. This is
        * just a default behavior for the time being. */
-      ((note *) ((chord *) obj->object)->notes->data)->noteheadtype = texttohead (notehead_string);
+      /* the note at the cursor (the first note of the chord if the cursor is not on one) */
+      note *target = findnote (obj, si->cursor_y);
+      if (!target)
+        target = (note *) ((chord *) obj->object)->notes->data;
+      target->noteheadtype = texttohead (notehead_string);
+      /* mark the score changed: typesetting reuses its LilyPond text while the change count is unchanged,
+       * so without this a new head was not printed until the file was saved and loaded again */
+      score_status (Denemo.project, TRUE);
+
+      /* On a drum staff the notehead can change which drum sounds, so play the note again
+       * so that the preview reflects the new head (same preference as for note entry). */
+      if (Denemo.prefs.immediateplayback && si->currentstaff && si->currentstaff->data)
+        {
+          DenemoStaff *curstaffstruct = (DenemoStaff *) si->currentstaff->data;
+          if (drum_map_applies (curstaffstruct->midi_channel, curstaffstruct->midi_instrument ? curstaffstruct->midi_instrument->str : NULL))
+            play_notes (DEFAULT_BACKEND, curstaffstruct->midi_port, curstaffstruct->midi_channel, (chord *) obj->object);
+        }
     }
 
 }
