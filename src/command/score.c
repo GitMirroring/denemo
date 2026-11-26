@@ -124,7 +124,7 @@ void set_movement_selector (DenemoProject *gui)
       button = gtk_button_new_with_label("");
       if (g->data == gui->movement)
         {
-            gchar *text = g_strdup_printf("<span foreground=\"%s\"><i><b>%d</b></i></span>", gui->movement->sketch?"red":"blue", i);
+            gchar *text = g_strdup_printf("<span foreground=\"%s\"><i><b>%d%s</b></i></span>", gui->movement->sketch?"red":"blue", i, ((DenemoMovement*)g->data)->LastEditId>0?"*":"");
             GtkWidget *label_widget = gtk_bin_get_child(GTK_BIN(button));
             gtk_label_set_use_markup (GTK_LABEL(label_widget), TRUE);
             gtk_label_set_markup (GTK_LABEL (label_widget), text);
@@ -138,7 +138,7 @@ void set_movement_selector (DenemoProject *gui)
             gchar *more = "";
             if((last<num_movements) && (i==last))
                 more = "+...";
-            gchar *text = g_strdup_printf("<span foreground=\"%s\"><b>%d</b></span>", ((DenemoMovement*)g->data)->sketch?"pink":"black", i);
+            gchar *text = g_strdup_printf("<span foreground=\"%s\"><b>%d%s</b></span>", ((DenemoMovement*)g->data)->sketch?"pink":"black", i, ((DenemoMovement*)g->data)->LastEditId>0?"*":"");
 			GtkWidget *label_widget = gtk_bin_get_child(GTK_BIN(button));
 			gtk_label_set_use_markup (GTK_LABEL(label_widget), TRUE);
             gtk_label_set_markup (GTK_LABEL (label_widget), text);
