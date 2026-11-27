@@ -1263,7 +1263,11 @@
       <row>     
         <action>InsertKey</action>
         <hidden>true</hidden>
-      </row>                  
+      </row>   
+      <row>
+        <action>ShowLastChange</action>
+        <hidden>true</hidden>
+      </row>               
     </map>
   </merge>
 </Denemo>
