@@ -8,7 +8,7 @@
         <action>ShowMostRecentEdit</action>
         <after>CheckForIncompleteMeasures</after>
         <_label>Show Last Edit</_label>
-        <_tooltip>Shows the last editing command executed in the current movment. The Command Center is opened on the command and the cursor is moved to the location where the command was executed.</_tooltip>
+        <_tooltip>Shows the last editing command executed in the current movement. The Command Center is opened on the command and the cursor is moved to the location where the command was executed.</_tooltip>
       </row>
     </map>
   </merge>
