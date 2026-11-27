@@ -7141,6 +7141,7 @@ scheme_set_notehead_of_note (SCM lily, SCM head)
         note *n = (note *) g->data;
         if (n->mid_c_offset == mid_c_offset && n->enshift == enshift)
           {
+            store_for_undo_change (Denemo.project->movement, curObj);   /* so that Undo restores the previous head */
             n->noteheadtype = texttohead (headname);
             score_status (Denemo.project, TRUE);
             ret = SCM_BOOL_T;

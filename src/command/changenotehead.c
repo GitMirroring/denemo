@@ -16,6 +16,7 @@
 #include "command/staff.h"
 #include "core/utils.h"
 #include "command/commandfuncs.h"
+#include "command/select.h"
 #include "audio/audiointerface.h"
 #include "audio/drummap.h"
 /**
@@ -69,6 +70,7 @@ insertnotehead (DenemoMovement * si, gchar * notehead_string)
       note *target = findnote (obj, si->cursor_y);
       if (!target)
         target = (note *) ((chord *) obj->object)->notes->data;
+      store_for_undo_change (si, obj);  /* so that Undo (Ctrl-Z) restores the previous head */
       target->noteheadtype = texttohead (notehead_string);
       /* mark the score changed: typesetting reuses its LilyPond text while the change count is unchanged,
        * so without this a new head was not printed until the file was saved and loaded again */
