@@ -9127,6 +9127,13 @@ Marks can be deleted just like any other object or the Clear All Marks option ca
         <_label>Show Last Edit</_label>
         <_tooltip>Shows the last editing command executed in the current movement. The Command Center is opened on the command and the cursor is moved to the location where the command was executed.</_tooltip>
       </row>
+      <row type="scheme">
+        <action>MelodicDictation</action>
+        <after>IdentifyScaleNote</after>
+        <menupath>/MainMenu/Educational/AuralTraining/Dictation</menupath>
+        <_label>Melodic Dictation</_label>
+        <_tooltip>Starts a melodic dictation exercise using solfege.</_tooltip>
+      </row>
     </map>
   </merge>
 </Denemo>
